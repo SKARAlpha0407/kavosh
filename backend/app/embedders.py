@@ -19,6 +19,7 @@ offline benchmark in eval/ accepts any dimension.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import threading
 from typing import Dict, List, Sequence
@@ -117,6 +118,72 @@ class SentenceTransformerEmbedder(Embedder):
 
     def encode_documents(self, texts: Sequence[str]) -> np.ndarray:
         return self.encode([self.doc_prefix + t for t in texts])
+
+
+class OnnxMiniLMEmbedder(Embedder):
+    """all-MiniLM-L6-v2 through ONNX Runtime, without PyTorch.
+
+    Same weights, tokenizer, 256-token limit and mean pooling as the
+    sentence-transformers version, so its vectors match the stored ones. It
+    needs less than half the memory, which lets the API run on a 512 MB host.
+    """
+
+    family = "contextual"
+    name = "all-MiniLM-L6-v2"
+    dim = 384
+
+    REPO = "sentence-transformers/all-MiniLM-L6-v2"
+    REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    MAX_TOKENS = 256
+    BATCH = 8  # small batches keep the peak memory low
+
+    def __init__(self):
+        self._session = None
+        self._tokenizer = None
+        self._lock = threading.Lock()
+
+    @classmethod
+    def download(cls) -> tuple[str, str]:
+        """Paths of the tokenizer and model files, downloaded on first use."""
+        from huggingface_hub import hf_hub_download
+
+        return tuple(
+            hf_hub_download(cls.REPO, f, revision=cls.REVISION)
+            for f in ("tokenizer.json", "onnx/model.onnx")
+        )
+
+    def _load(self) -> None:
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
+        tokenizer_path, model_path = self.download()
+        self._tokenizer = Tokenizer.from_file(tokenizer_path)
+        self._tokenizer.enable_truncation(self.MAX_TOKENS)
+        self._tokenizer.enable_padding()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = int(os.environ.get("ONNX_THREADS", "1"))
+        options.enable_cpu_mem_arena = False  # give memory back after each batch
+        self._session = ort.InferenceSession(model_path, options, providers=["CPUExecutionProvider"])
+
+    def encode(self, texts: Sequence[str]) -> np.ndarray:
+        texts = list(texts)
+        out = np.zeros((len(texts), self.dim), dtype=np.float32)
+        # Similar lengths together, so short texts are not padded to the longest.
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+        with self._lock:
+            if self._session is None:
+                self._load()
+            for start in range(0, len(order), self.BATCH):
+                rows = order[start:start + self.BATCH]
+                enc = self._tokenizer.encode_batch([texts[i] for i in rows])
+                ids = np.array([e.ids for e in enc], dtype=np.int64)
+                mask = np.array([e.attention_mask for e in enc], dtype=np.int64)
+                hidden = self._session.run(
+                    None,
+                    {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)},
+                )[0]
+                out[rows] = (hidden * mask[..., None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
+        return l2_normalize(out) if texts else out
 
 
 class CharNgramHashEmbedder(Embedder):
@@ -233,6 +300,10 @@ def get_embedder(spec: str) -> Embedder:
                 emb = GloveEmbedder(spec.split(":", 1)[1])
             elif spec.startswith("fasttext:"):
                 emb = FastTextEmbedder(spec.split(":", 1)[1])
+            elif os.environ.get("EMBED_BACKEND", "").lower() == "onnx":
+                if spec != OnnxMiniLMEmbedder.name:
+                    raise ValueError(f"EMBED_BACKEND=onnx supports only {OnnxMiniLMEmbedder.name}, not {spec}")
+                emb = OnnxMiniLMEmbedder()
             else:
                 emb = SentenceTransformerEmbedder(spec)
             _REGISTRY[spec] = emb

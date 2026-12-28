@@ -73,6 +73,9 @@ CORS_ORIGINS = [o.strip() for o in os.environ.get(
 ).split(",") if o.strip()]
 # This project's Vercel preview deployments (btp-sem-07-<hash>-<team>.vercel.app).
 CORS_ORIGIN_REGEX = os.environ.get("CORS_ORIGIN_REGEX", r"https://btp-sem-07(-[a-z0-9-]+)?\.vercel\.app")
+# Header in which the hosting platform puts the visitor's address (Railway: X-Real-IP).
+# Set it only on a host that overwrites this header; elsewhere anyone could forge it.
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip().lower()
 EXPOSE_DOCS = _b("EXPOSE_DOCS", False)  # serve /docs, /openapi.json and /metrics to tunnel visitors too
 
 # --- Graph ------------------------------------------------------------------

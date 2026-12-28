@@ -37,6 +37,39 @@ key (https://console.groq.com/keys).
 Open http://localhost:3000. API docs are at http://localhost:8000/docs (served
 to this machine only; tunnel visitors get 404 unless `EXPOSE_DOCS=1`).
 
+## Database on Supabase
+
+Supabase can host the database (Postgres + pgvector). It cannot run the API:
+its functions are TypeScript with 256 MB of memory, and the API is Python with
+an embedding model. The API still needs a host of its own, or your laptop.
+
+1. In the Supabase project, open **Connect**, choose **Session pooler**, and copy
+   the string into `DATABASE_URL` in `backend/.env` with your database password.
+   (The direct connection needs IPv6, and the transaction pooler is not for this.)
+2. `python backend/scripts/migrate_to_supabase.py --check` connects and changes nothing.
+3. `python backend/scripts/migrate_to_supabase.py` creates the tables, copies the
+   local `research` database, and commits only if every row matches.
+
+Row level security is on with no policies, so the project's public API key cannot
+read the tables. Supabase pauses free projects after about a week of low activity;
+resume one from its dashboard. To go back, point `DATABASE_URL` at the local database.
+
+## Hosting the API
+
+`backend/Dockerfile.server` is a small version of the API for a 512 MB server
+(peak 396 MB with three new searches at once). It runs the same MiniLM model
+through ONNX Runtime instead of PyTorch, so its vectors match the stored ones.
+`railway.json` deploys it on Railway. Set these variables there:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | the same Session pooler string as in `backend/.env` |
+| `GROQ_API_KEY` | your Groq key |
+| `CLIENT_IP_HEADER` | `x-real-ip`, so the rate limit counts each visitor separately |
+
+Then set `NEXT_PUBLIC_API_BASE` in the Vercel project to the API's address and
+redeploy. On the free plan the API sleeps when idle and takes a few seconds to wake.
+
 ## Using the deployed site (phones, Safari, other computers)
 
 The site at https://btp-sem-07.vercel.app is only the frontend; searches run on

@@ -9,3 +9,6 @@ venv
 *.pre_*
 eval/data
 eval/results
+
+db_backups
+**/.env

@@ -1,0 +1,21 @@
+# The hosted API: small enough for a 512 MB server. See README, "Hosting the API".
+FROM python:3.14-slim
+
+WORKDIR /srv
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HF_HOME=/srv/models \
+    EMBED_BACKEND=onnx \
+    MALLOC_ARENA_MAX=2
+
+COPY backend/requirements-server.txt backend/requirements-server.txt
+RUN pip install --no-cache-dir -r backend/requirements-server.txt
+
+COPY backend backend
+# The model is part of the image, so a restart never waits for a download.
+RUN python -c "from backend.app.embedders import OnnxMiniLMEmbedder as E; E.download()"
+ENV HF_HUB_OFFLINE=1
+
+RUN useradd --no-create-home app
+USER app
+CMD ["sh", "-c", "exec uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

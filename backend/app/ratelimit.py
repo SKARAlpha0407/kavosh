@@ -34,10 +34,15 @@ def is_proxied(headers: Mapping[str, str]) -> bool:
     return bool(headers.get("cf-connecting-ip") or headers.get("x-forwarded-for"))
 
 
-def client_key(headers: Mapping[str, str], peer: Optional[str]) -> str:
+def client_key(headers: Mapping[str, str], peer: Optional[str], trusted_header: str = "") -> str:
     """The visitor's address. Behind the local tunnel, use the address the tunnel
     reports (CF-Connecting-IP, else the last X-Forwarded-For entry); otherwise
-    use the socket peer and ignore forwarding headers."""
+    use the socket peer and ignore forwarding headers. On a hosting platform,
+    `trusted_header` names the header its proxy sets (config.CLIENT_IP_HEADER)."""
+    if trusted_header:
+        address = (headers.get(trusted_header) or "").strip()
+        if address:
+            return address
     if is_loopback(peer):
         cf = (headers.get("cf-connecting-ip") or "").strip()
         if cf:

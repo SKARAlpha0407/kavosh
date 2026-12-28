@@ -293,7 +293,9 @@ SEARCH_RESPONSES = {
 
 @app.post("/search", response_model=SearchResponse, responses=SEARCH_RESPONSES)
 def search(req: SearchRequest, request: Request):
-    visitor = ratelimit.client_key(request.headers, request.client.host if request.client else None)
+    visitor = ratelimit.client_key(
+        request.headers, request.client.host if request.client else None, config.CLIENT_IP_HEADER
+    )
     allowed, retry_after = ratelimit.check(visitor, config.SEARCH_RATE_LIMIT_PER_MIN)
     if allowed:
         allowed, retry_after = ratelimit.check(ratelimit.GLOBAL_KEY, config.SEARCH_GLOBAL_LIMIT_PER_MIN)

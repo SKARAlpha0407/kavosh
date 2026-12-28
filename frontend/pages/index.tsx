@@ -48,6 +48,7 @@ const PIPELINE_STEPS = [
 
 const LABEL = 'font-mono text-[11px] uppercase tracking-[0.14em]';
 const SEARCH_TIMEOUT_MS = 120_000;
+const WAKE_TIMEOUT_MS = 45_000;
 
 const CACHE_PATH_TEXT: Record<string, { label: string; title: string }> = {
   cold: { label: 'Live', title: 'Fetched from arXiv for this search' },
@@ -73,15 +74,26 @@ export default function Home() {
   const checkHealth = (): AbortController => {
     const ctrl = new AbortController();
     let timedOut = false;
+    // A hosted backend sleeps when idle and needs a while to wake; a tunnel
+    // chosen by a link either answers quickly or is gone.
+    const waking = !apiOverrideHost();
+    const deadline = Date.now() + (waking ? WAKE_TIMEOUT_MS : 5000);
     const timer = setTimeout(() => {
       timedOut = true;
       ctrl.abort();
-    }, 5000);
+    }, deadline - Date.now());
+    const ask = async (): Promise<Health> => {
+      const r = await fetch(`${getApiBase()}/health`, { signal: ctrl.signal });
+      if (r.ok) return r.json();
+      // The host's proxy answers 502/503 while the backend is starting.
+      if (!waking || r.status < 502 || r.status > 504) throw new Error(`health ${r.status}`);
+      await new Promise((done) => setTimeout(done, 2000));
+      return ask();
+    };
     setHealth(null);
     setOverrideHost(apiOverrideHost());
-    fetch(`${getApiBase()}/health`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((h: Health) => setHealth(h))
+    ask()
+      .then((h) => setHealth(h))
       .catch(() => {
         // Cancelled by unmount, not a failure.
         if (ctrl.signal.aborted && !timedOut) return;
@@ -413,7 +425,7 @@ function StatusBar({
       aria-live="polite"
       className={`${LABEL} flex h-10 items-center justify-center gap-3 overflow-hidden border-t border-line px-4 text-ink-2`}
     >
-      {health === null && <span className="text-muted">Checking the backend</span>}
+      {health === null && <span className="text-muted">Connecting to the backend (it can take a moment to wake up)</span>}
       {health === 'offline' && (
         <span className="flex items-center gap-2 truncate text-warn">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
