@@ -41,7 +41,7 @@ to this machine only; tunnel visitors get 404 unless `EXPOSE_DOCS=1`).
 
 Supabase can host the database (Postgres + pgvector). It cannot run the API:
 its functions are TypeScript with 256 MB of memory, and the API is Python with
-an embedding model. The API still needs a host of its own, or your laptop.
+an embedding model. The API is hosted separately (see "Hosting the API").
 
 1. In the Supabase project, open **Connect**, choose **Session pooler**, and copy
    the string into `DATABASE_URL` in `backend/.env` with your database password.
@@ -59,21 +59,28 @@ resume one from its dashboard. To go back, point `DATABASE_URL` at the local dat
 `backend/Dockerfile.server` is a small version of the API for a 512 MB server
 (peak 396 MB with three new searches at once). It runs the same MiniLM model
 through ONNX Runtime instead of PyTorch, so its vectors match the stored ones.
-`railway.json` deploys it on Railway. Set these variables there:
+It runs on Railway at https://btpsem07-production.up.railway.app. Railway no
+longer reads config files for new services, so its settings live in its dashboard:
+region EU West (next to the database), health check path `/health`, serverless on,
+and these variables:
 
 | Variable | Value |
 |---|---|
+| `RAILWAY_DOCKERFILE_PATH` | `backend/Dockerfile.server` |
 | `DATABASE_URL` | the same Session pooler string as in `backend/.env` |
 | `GROQ_API_KEY` | your Groq key |
 | `CLIENT_IP_HEADER` | `x-real-ip`, so the rate limit counts each visitor separately |
 
-Then set `NEXT_PUBLIC_API_BASE` in the Vercel project to the API's address and
-redeploy. On the free plan the API sleeps when idle and takes a few seconds to wake.
+Database migrations are not run on deploy: after adding one, run
+`cd backend && alembic upgrade head` with `DATABASE_URL` pointing at Supabase.
 
-## Using the deployed site (phones, Safari, other computers)
+The website finds the API through `frontend/.env.production`. The API sleeps when
+idle and takes a few seconds to wake.
 
-The site at https://btp-sem-07.vercel.app is only the frontend; searches run on
-the backend on your laptop. To reach it from anywhere:
+## Using the deployed site
+
+https://btp-sem-07.vercel.app works on any device; its searches run on the hosted
+API above. To try the site with the backend on your laptop instead:
 
 ```bash
 ./dev.sh        # terminal 1: backend on localhost:8000
@@ -84,9 +91,7 @@ the backend on your laptop. To reach it from anywhere:
 Open or share that link. Each device remembers the backend address for 24
 hours, so later visits work without `?api=`; the address is forgotten when it
 stops answering, and the status bar has a reset control. The tunnel URL changes
-every time `./tunnel.sh` starts, and search works only while both commands run. For a
-permanent backend, host it (e.g. with `docker-compose.yml`) and set
-`NEXT_PUBLIC_API_BASE` in the Vercel project.
+every time `./tunnel.sh` starts, and that link works only while both commands run.
 
 **Before a demo:** search each topic you plan to show once in advance. Papers,
 embeddings and summaries are then stored, so repeat searches need fewer LLM
