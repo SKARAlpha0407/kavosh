@@ -17,7 +17,11 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    # Supabase keeps extensions in their own schema; elsewhere use the default.
+    has_schema = op.get_bind().execute(
+        sa.text("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions')")
+    ).scalar()
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector" + (" WITH SCHEMA extensions" if has_schema else ""))
 
     op.create_table(
         "papers",

@@ -9,16 +9,25 @@ from sqlalchemy.orm import Session
 from .models import Paper, PaperEmbedding, PaperInsight
 
 
-def upsert_paper(session: Session, data: dict) -> None:
+def upsert_papers(session: Session, papers: list[dict]) -> None:
+    """Insert or refresh papers in one statement, so a remote database costs one
+    round trip instead of one per paper. arxiv_ids must be unique in the list."""
+    if not papers:
+        return
     stmt = pg_insert(Paper).values(
-        arxiv_id=data["arxiv_id"],
-        title=data["title"],
-        abstract=data["abstract"],
-        authors=data.get("authors") or [],
-        categories=data.get("categories") or [],
-        published=data["published"],
-        arxiv_url=data["arxiv_url"],
-        pdf_url=data["pdf_url"],
+        [
+            {
+                "arxiv_id": p["arxiv_id"],
+                "title": p["title"],
+                "abstract": p["abstract"],
+                "authors": p.get("authors") or [],
+                "categories": p.get("categories") or [],
+                "published": p["published"],
+                "arxiv_url": p["arxiv_url"],
+                "pdf_url": p["pdf_url"],
+            }
+            for p in papers
+        ]
     )
     stmt = stmt.on_conflict_do_update(
         index_elements=["arxiv_id"],
@@ -36,12 +45,15 @@ def upsert_paper(session: Session, data: dict) -> None:
     session.execute(stmt)
 
 
-def upsert_embedding(session: Session, arxiv_id: str, model_name: str, embedding: list[float]) -> None:
+def upsert_embeddings(session: Session, vectors: dict[str, list[float]], model_name: str) -> None:
+    """Insert or replace the vectors of many papers ({arxiv_id: vector}) in one statement."""
+    if not vectors:
+        return
     stmt = pg_insert(PaperEmbedding).values(
-        arxiv_id=arxiv_id,
-        model_name=model_name,
-        embedding=embedding,
-        created_at=func.now(),
+        [
+            {"arxiv_id": arxiv_id, "model_name": model_name, "embedding": vec, "created_at": func.now()}
+            for arxiv_id, vec in vectors.items()
+        ]
     )
     stmt = stmt.on_conflict_do_update(
         index_elements=["arxiv_id"],
@@ -54,15 +66,23 @@ def upsert_embedding(session: Session, arxiv_id: str, model_name: str, embedding
     session.execute(stmt)
 
 
-def upsert_insight(session: Session, arxiv_id: str, llm_model: str, insight: dict) -> None:
+def upsert_insights(session: Session, insights: dict[str, dict], llm_model: str) -> None:
+    """Insert or replace many LLM summaries ({arxiv_id: summary}) in one statement."""
+    if not insights:
+        return
     stmt = pg_insert(PaperInsight).values(
-        arxiv_id=arxiv_id,
-        llm_model=llm_model,
-        tldr=insight.get("tldr"),
-        problem=insight.get("problem"),
-        methods=insight.get("methods"),
-        benchmarks=insight.get("benchmarks"),
-        created_at=func.now(),
+        [
+            {
+                "arxiv_id": arxiv_id,
+                "llm_model": llm_model,
+                "tldr": insight.get("tldr"),
+                "problem": insight.get("problem"),
+                "methods": insight.get("methods"),
+                "benchmarks": insight.get("benchmarks"),
+                "created_at": func.now(),
+            }
+            for arxiv_id, insight in insights.items()
+        ]
     )
     stmt = stmt.on_conflict_do_update(
         index_elements=["arxiv_id", "llm_model"],

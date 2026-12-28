@@ -4,7 +4,7 @@ import datetime
 from typing import List
 
 from .db.connection import SessionLocal
-from .db.repository import upsert_paper, upsert_embedding, upsert_insight, get_papers_by_ids
+from .db.repository import upsert_papers, upsert_embeddings, upsert_insights, get_papers_by_ids
 from .arxiv_client import Paper
 
 logger = logging.getLogger(__name__)
@@ -18,11 +18,14 @@ def save_papers_and_embeddings(
     """Save papers and their embeddings to the database."""
     session = SessionLocal()
     try:
+        # Keyed by ID: one statement cannot update the same row twice.
+        rows: dict[str, dict] = {}
+        vectors: dict[str, List[float]] = {}
         for paper, vec in zip(papers, embeddings):
             published = paper.published
             if isinstance(published, str):
                 published = datetime.date.fromisoformat(published[:10])
-            data = {
+            rows[paper.arxiv_id] = {
                 "arxiv_id": paper.arxiv_id,
                 "title": paper.title,
                 "abstract": paper.abstract,
@@ -32,8 +35,9 @@ def save_papers_and_embeddings(
                 "arxiv_url": paper.arxiv_url,
                 "pdf_url": paper.pdf_url,
             }
-            upsert_paper(session, data)
-            upsert_embedding(session, paper.arxiv_id, model_name, vec)
+            vectors[paper.arxiv_id] = vec
+        upsert_papers(session, list(rows.values()))
+        upsert_embeddings(session, vectors, model_name)
         session.commit()
     except Exception:
         session.rollback()
@@ -49,8 +53,7 @@ def save_insights(
     """Save LLM insights to the database."""
     session = SessionLocal()
     try:
-        for arxiv_id, insight in pairs:
-            upsert_insight(session, arxiv_id, llm_model, insight)
+        upsert_insights(session, dict(pairs), llm_model)
         session.commit()
     except Exception:
         session.rollback()
