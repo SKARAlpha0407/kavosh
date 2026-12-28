@@ -1,6 +1,6 @@
 """t-SNE map of paper embeddings, coloured by the arXiv category each paper was fetched for.
 
-The retrieval counterpart of the Sem-6 t-SNE analysis, drawn from real
+The retrieval counterpart of the sentiment study's t-SNE analysis, drawn from real
 vectors. A silhouette score (cosine) quantifies how well each embedding model
 separates the categories, so the picture comes with a number.
 

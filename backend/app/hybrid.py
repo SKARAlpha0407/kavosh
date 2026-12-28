@@ -2,8 +2,8 @@
 
 Hybrid = dense + lexical. Dense models fail on rare jargon and typos in
 different ways than exact term matching does, so fusing both rankings is the
-standard production answer to the Sem-6 finding that no single representation
-is robust everywhere.
+standard production answer to the finding in docs/NOISE_STUDY.md that no single
+representation is robust everywhere.
 """
 from __future__ import annotations
 

@@ -1,6 +1,8 @@
 # Kavosh
 
-*Kavosh (کاوش) is Persian for "exploration". Formerly Research Copilot.*
+**Live: https://kavosh-app.vercel.app**
+
+*Kavosh (کاوش) is Persian for "exploration".*
 
 Kavosh finds, ranks, summarises and maps arXiv papers on a research topic. You
 type a topic; it pulls candidate papers from arXiv, ranks them by meaning with a
@@ -8,13 +10,22 @@ sentence-embedding model, writes a TL;DR / problem / method / benchmarks summary
 for each with an LLM (and checks that summary against the abstract), writes a
 cross-paper synthesis, and draws a 3D reading map of how the papers relate.
 
-It is also the Semester 7 continuation of our Semester 6 study, *Comparison of
-word embedding methods in NLP: classification under textual noise*. See
-[docs/SEM6_CONTINUITY.md](docs/SEM6_CONTINUITY.md) and the results below.
+It grew out of an earlier study of how word embeddings cope with noisy text, and
+asks the same question about search: see [docs/NOISE_STUDY.md](docs/NOISE_STUDY.md)
+and the results below. Full write-up: [REPORT.md](REPORT.md).
 
-**Stack:** FastAPI · sentence-transformers (CPU) · PostgreSQL 16 + pgvector ·
-Groq (`openai/gpt-oss-20b`) · Next.js 16 (pages router) · Tailwind v4 ·
-react-force-graph-3d. Full write-up: [REPORT.md](REPORT.md).
+**Stack:** FastAPI · MiniLM embeddings (sentence-transformers locally, ONNX Runtime
+when hosted) · PostgreSQL + pgvector · Groq (`openai/gpt-oss-20b`) · Next.js 16
+(pages router) · Tailwind v4 · react-force-graph-3d.
+
+| Part | Runs on |
+|---|---|
+| Website | Vercel |
+| API | Railway, 512 MB, Amsterdam |
+| Database | Supabase, Ireland |
+
+A new search takes about 11 to 14 seconds and an exact repeat under a second
+(two new topics timed on 28 December 2026).
 
 ## Quick start (Docker)
 
@@ -59,7 +70,7 @@ resume one from its dashboard. To go back, point `DATABASE_URL` at the local dat
 `backend/Dockerfile.server` is a small version of the API for a 512 MB server
 (peak 396 MB with three new searches at once). It runs the same MiniLM model
 through ONNX Runtime instead of PyTorch, so its vectors match the stored ones.
-It runs on Railway at https://btpsem07-production.up.railway.app. Railway no
+It runs on Railway at https://kavosh-api.up.railway.app. Railway no
 longer reads config files for new services, so its settings live in its dashboard:
 region EU West (next to the database), health check path `/health`, serverless on,
 and these variables:
@@ -79,13 +90,13 @@ idle and takes a few seconds to wake.
 
 ## Using the deployed site
 
-https://btp-sem-07.vercel.app works on any device; its searches run on the hosted
+https://kavosh-app.vercel.app works on any device; its searches run on the hosted
 API above. To try the site with the backend on your laptop instead:
 
 ```bash
 ./dev.sh        # terminal 1: backend on localhost:8000
 ./tunnel.sh     # terminal 2: prints a link like
-                # https://btp-sem-07.vercel.app/?api=https://<name>.trycloudflare.com
+                # https://kavosh-app.vercel.app/?api=https://<name>.trycloudflare.com
 ```
 
 Open or share that link. Each device remembers the backend address for 24
@@ -94,9 +105,8 @@ stops answering, and the status bar has a reset control. The tunnel URL changes
 every time `./tunnel.sh` starts, and that link works only while both commands run.
 
 **Before a demo:** search each topic you plan to show once in advance. Papers,
-embeddings and summaries are then stored, so repeat searches need fewer LLM
-calls (summaries are reused; the synthesis and cluster names are always
-written fresh).
+embeddings and summaries are then stored, and an exact repeat within 6 hours returns
+the saved answer with no arXiv or LLM calls.
 
 ## Features
 
@@ -104,9 +114,11 @@ written fresh).
   `all-MiniLM-L6-v2` on CPU). Scores are a sigmoid-calibrated cosine with a
   boost for titles containing the query; exact-title matches are pinned first.
 - **Hybrid retrieval** (on by default; `HYBRID_RETRIEVAL=0` for dense only):
-  hand-written BM25 and the dense ranking are fused by Reciprocal Rank Fusion
-  to choose the top results; those results are then shown in order of their
-  calibrated dense score (with the title boost).
+  hand-written BM25 and the dense ranking are fused by Reciprocal Rank Fusion.
+  Results are shown in that fused order, with the fused score
+  (`DISPLAY_ORDER=score` re-sorts them by the dense score instead).
+- **Saved answers:** an exact repeat of a topic within 6 hours returns the whole
+  stored answer. Only complete answers are saved, so a failure is never frozen.
 - **Persistent cache** in Postgres + pgvector (cosine; HNSW index): papers,
   embeddings and LLM summaries are stored. Short topics (two words or fewer)
   searched within 12 hours can skip arXiv; stored summaries are reused for any
@@ -121,8 +133,8 @@ written fresh).
 - **Explainability:** each result lists the query terms it matched, highlighted
   in its title.
 - **Reading map:** 3D graph of up to 30 papers. Links combine abstract
-  similarity, shared categories and shared authors; clusters are named by the
-  LLM. Colour = publication year (one-hue ramp), size = number of links.
+  similarity, shared categories and shared authors; clusters come from greedy
+  modularity and are named by the LLM. Colour = publication year (one-hue ramp), size = number of links.
   Hover a paper for its arXiv page and PDF; click to see its closest papers.
 - **Observability:** `GET /metrics` (latency per stage and cache path, cache
   hit rates, LLM calls saved; this machine only) and `GET /health` (active
@@ -131,20 +143,27 @@ written fresh).
   (ranked list, reader with synthesis / paper tabs, map), light and dark
   themes, reduced-motion support.
 
-## Results (Sem 6 noise protocol applied to retrieval)
+## Results: search under noisy queries
 
 816 arXiv papers from six categories; each paper's title is the query and its
-abstract the relevant document; 5 noise seeds. The full nDCG@10 tables are in
-[REPORT.md §8](REPORT.md#8-evaluation-and-results) and `eval/results/summary.md`.
+abstract the relevant document; 5 noise seeds. nDCG@10:
 
-In absolute nDCG@10, the dense WordPiece models lose the most under
-out-of-vocabulary noise (MiniLM −0.426 at 50%), echoing the Sem 6 finding for
-BERT; hybrid retrieval cuts MiniLM's loss by about 44% (to −0.237) but still
-loses more than BM25 (−0.140). BM25 leads here partly because a paper's title
-shares most of its words with its own abstract, which favours exact word
-matching. The only subword baseline is a weak hashed embedder, so this
-benchmark does not settle how a real subword model compares. Details and
-caveats: [REPORT.md §8](REPORT.md#8-evaluation-and-results).
+| System | Clean | 50% typos | 50% words dropped | 50% unfamiliar words |
+|---|---|---|---|---|
+| MiniLM (the app's encoder) | 0.950 | 0.777 | 0.698 | 0.524 |
+| **MiniLM + BM25 (the app)** | **0.978** | **0.891** | **0.815** | **0.742** |
+| e5-small + BM25 | 0.988 | 0.921 | 0.844 | 0.802 |
+| BM25 alone | 0.983 | 0.900 | 0.843 | 0.843 |
+
+- Dense encoders lose the most when query words are unfamiliar. Fusing MiniLM with
+  BM25 cuts that loss from 0.43 to 0.24.
+- **BM25 alone still beats the app's hybrid on this test.** A title shares most of its
+  words with its own abstract, which favours exact matching.
+- On two-word topics over all 816 papers, the hybrid put the right paper in the top
+  five 75% of the time, against 55% for MiniLM alone.
+
+All ten systems, the paired tests and the caveats are in
+[REPORT.md §8](REPORT.md#8-evaluation-and-results).
 
 Reproduce:
 
@@ -154,7 +173,8 @@ Reproduce:
     python -m eval.calibrate_thresholds                   # data-driven cache thresholds
     python -m eval.embedding_map                          # t-SNE + silhouette
 
-Outputs land in `eval/results/` (`summary.md`, CSV, JSON, plots).
+Outputs land in `eval/results/` (`summary.md`, CSV, JSON, plots). The ten-system
+results in the table are in `eval/results/embedding_study/`.
 
 ## Tests
 

@@ -93,9 +93,10 @@ def test_cors_allows_only_known_origins(client):
     def preflight(origin):
         return client.options("/search", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
     assert preflight("http://localhost:3000").headers.get("access-control-allow-origin") == "http://localhost:3000"
-    assert preflight("https://btp-sem-07.vercel.app").status_code == 200
-    assert preflight("https://btp-sem-07-abc123-team.vercel.app").status_code == 200
-    assert "access-control-allow-origin" not in preflight("https://evil-demo.vercel.app").headers
+    assert preflight("https://kavosh-app.vercel.app").status_code == 200
+    assert preflight("https://kavosh-abc123-skaraplha0407s-projects.vercel.app").status_code == 200
+    for stranger in ("https://evil-demo.vercel.app", "https://kavosh.vercel.app", "https://kavosh-evil.vercel.app"):
+        assert "access-control-allow-origin" not in preflight(stranger).headers
     assert "access-control-allow-credentials" not in preflight("http://localhost:3000").headers
 
 

@@ -1,26 +1,26 @@
-# From Semester 6 to Semester 7
+# From a sentiment study to a search engine
 
-**Sem 6:** *Comparison of word embedding methods in NLP: classification under
-textual noise* (GloVe vs FastText vs BERT on IMDb, one fixed classifier).
-**Sem 7:** *Kavosh* (formerly Research Copilot), a retrieval system over arXiv built on sentence
-embeddings.
+**The sentiment study:** *Comparison of word embedding methods in NLP:
+classification under textual noise* (GloVe vs FastText vs BERT on IMDb, one fixed classifier).
+**Kavosh:** a retrieval system over arXiv built on sentence embeddings, and the
+follow-up to that study.
 
 ## The connecting question
 
-Sem 6 found that the embedding that wins on clean text is not the one that
+The sentiment study found that the embedding that wins on clean text is not the one that
 survives noisy text: BERT led on clean IMDb, but under heavy out-of-vocabulary
 injection its WordPiece tokeniser fragmented unknown strings and FastText
-overtook it. Sem 7 deploys a BERT-family encoder (MiniLM, WordPiece) in a
+overtook it. Kavosh deploys a BERT-family encoder (MiniLM, WordPiece) in a
 setting where inputs are short, jargon-heavy and often misspelled: search
-queries. So the Sem 7 research question is:
+queries. So the research question is:
 
 > Does the clean-accuracy versus robustness trade-off measured for
-> classification in Sem 6 also hold for retrieval, and does hybrid retrieval
+> sentiment classification also hold for retrieval, and does hybrid retrieval
 > remove it?
 
 ## What carries over
 
-| Sem 6 element | Sem 7 counterpart | Where |
+| Sentiment study | Kavosh | Where |
 |---|---|---|
 | Fix everything, vary only the embedding | Corpus, queries, noise and metrics fixed; only the retrieval system varies | `eval/run_benchmark.py`, `eval/systems.py` |
 | GloVe (static lookup, OOV = zero vector) | `glove:<file>` mean-pooled embedder | `backend/app/embedders.py` |
@@ -31,9 +31,9 @@ queries. So the Sem 7 research question is:
 | t-SNE of embeddings | t-SNE of abstract embeddings by arXiv category, with silhouette score | `eval/embedding_map.py` |
 | LIME word attributions | Matched query terms per result; grounding check on LLM insights | `backend/app/hybrid.py`, `backend/app/grounding.py` |
 
-## Sem 6 future work addressed here
+## That study's future work, addressed here
 
-| Sem 6 future-work item | Status in Sem 7 |
+| Future-work item | Status in Kavosh |
 |---|---|
 | Multi-seed evaluation with confidence intervals | Done: `--seeds`, mean ± 95% interval in tables and error bars |
 | Domain transfer | Done in kind: movie reviews to scientific abstracts, classification to retrieval |
@@ -47,7 +47,7 @@ queries. So the Sem 7 research question is:
   is the single relevant document; titles are not indexed. Labels are free and
   exact, at the cost of queries being cleaner and longer than real ones.
 - **Noise:** applied to the query before each system tokenises it, exactly as
-  noise was applied before tokenisation in Sem 6.
+  noise was applied before tokenisation in the sentiment study.
 - **Metrics:** Recall@1, Recall@10, MRR, nDCG@10; ties are ranked
   pessimistically so a constant scorer earns nothing.
 - **Seeds:** noise is re-sampled per seed; tables report mean ± 95% interval.
@@ -60,9 +60,7 @@ queries. So the Sem 7 research question is:
     python -m eval.calibrate_thresholds
     python -m eval.embedding_map
 
-Copy `eval/results/summary.md` and the PNGs into the report.
-
-## Limitations to state in the report
+## Limitations
 
 - Title-as-query is a proxy; real queries are shorter and vaguer.
 - `hash-ngram` has no learned semantics. It isolates the effect of subword

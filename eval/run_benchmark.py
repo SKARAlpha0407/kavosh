@@ -1,6 +1,6 @@
 """Architecture-controlled retrieval benchmark under query noise.
 
-The Semester-6 experiment, moved from sentiment classification to retrieval:
+The sentiment study's experiment, moved from classification to retrieval:
 the corpus, queries, noise and metrics are fixed and ONLY the retrieval system
 changes. Noise is applied to the query before each system tokenises it.
 

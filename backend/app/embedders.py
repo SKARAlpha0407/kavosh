@@ -1,8 +1,8 @@
 """Swappable embedding back-ends behind one interface.
 
-This is the Semester-6 experimental design carried into the retrieval system:
+This is the design of the earlier sentiment study (docs/NOISE_STUDY.md) carried into retrieval:
 everything downstream (ranking, cache, LLM, graph) is held fixed and only the
-embedder changes. The three families from the Sem-6 report are all available:
+embedder changes. The three families from that study are all available:
 
     spec                               family
     ---------------------------------  ------------------------------------
@@ -236,7 +236,7 @@ class CharNgramHashEmbedder(Embedder):
 class GloveEmbedder(Embedder):
     """Mean-pooled static word vectors from a GloVe-format text file.
 
-    OOV words contribute nothing (the Sem-6 'zero vector' behaviour).
+    OOV words contribute nothing (the 'zero vector' behaviour of the sentiment study).
     """
 
     family = "static"

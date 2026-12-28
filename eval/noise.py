@@ -1,7 +1,7 @@
-"""Query-noise functions: the Semester-6 noise protocol, applied to queries.
+"""Query-noise functions: the noise protocol of the sentiment study, applied to queries.
 
-Same three corruption families and the same definitions as Section 4.5 of the
-Sem-6 report, so results are directly comparable in kind:
+Same three corruption families and the same definitions as that study
+(docs/NOISE_STUDY.md), so results are directly comparable in kind:
 
   char     for a fraction rho of words longer than 2 characters, randomly swap
            two adjacent letters, delete one letter, or insert one ASCII letter

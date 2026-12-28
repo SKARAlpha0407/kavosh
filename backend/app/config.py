@@ -69,10 +69,11 @@ SEARCH_GLOBAL_LIMIT_PER_MIN = _i("SEARCH_GLOBAL_LIMIT_PER_MIN", 30)  # all visit
 
 # --- Access ------------------------------------------------------------------
 CORS_ORIGINS = [o.strip() for o in os.environ.get(
-    "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,https://btp-sem-07.vercel.app"
+    "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,https://kavosh-app.vercel.app"
 ).split(",") if o.strip()]
-# This project's Vercel preview deployments (btp-sem-07-<hash>-<team>.vercel.app).
-CORS_ORIGIN_REGEX = os.environ.get("CORS_ORIGIN_REGEX", r"https://btp-sem-07(-[a-z0-9-]+)?\.vercel\.app")
+# This project's Vercel preview deployments (kavosh-<hash>-<team>.vercel.app). The team
+# name is part of the pattern, because anyone can register another kavosh-*.vercel.app.
+CORS_ORIGIN_REGEX = os.environ.get("CORS_ORIGIN_REGEX", r"https://kavosh-[a-z0-9-]+-skaraplha0407s-projects\.vercel\.app")
 # Header in which the hosting platform puts the visitor's address (Railway: X-Real-IP).
 # Set it only on a host that overwrites this header; elsewhere anyone could forge it.
 CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip().lower()

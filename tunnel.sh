@@ -9,7 +9,7 @@
 # only while this script and the backend are running. Ctrl-C stops it.
 set -euo pipefail
 
-SITE_URL="${SITE_URL:-https://btp-sem-07.vercel.app}"
+SITE_URL="${SITE_URL:-https://kavosh-app.vercel.app}"
 BACKEND="${BACKEND:-http://localhost:8000}"
 
 command -v cloudflared >/dev/null || { echo "cloudflared is not installed: brew install cloudflared"; exit 1; }
